@@ -100,6 +100,8 @@ test('renderStats renders all sections', () => {
   assert.match(html, /อันดับ 1 จาก 55/);
   assert.match(html, /id="checker"/);
   assert.doesNotMatch(html, /<script>/);
+  // expected-line position is a unitless fraction so CSS calc() can scale it
+  assert.match(html, /--expected:1\.000/);
 });
 
 test('renderError', () => assert.match(renderError('โหลดข้อมูลผลหวยไม่สำเร็จ ลองรีเฟรชอีกครั้ง'), /โหลดข้อมูลผลหวยไม่สำเร็จ/));

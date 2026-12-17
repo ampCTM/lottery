@@ -175,7 +175,7 @@ function bars(title, values, expected) {
     <div class="bar"><div class="bar__fill" style="height:${((v / max) * 100).toFixed(1)}%"></div><span class="bar__label">${i}</span><span class="bar__value">${v}</span></div>`).join('');
   return `<div class="bars-block">
     <h3 class="bars__title">${title}</h3>
-    <div class="bars" style="--expected:${((expected / max) * 100).toFixed(1)}%">${cols}<div class="bars__expected" aria-hidden="true"></div></div>
+    <div class="bars" style="--expected:${(expected / max).toFixed(3)}">${cols}<div class="bars__expected" aria-hidden="true"></div></div>
   </div>`;
 }
 

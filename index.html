@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>LottoRank — จัดอันดับเลขและแบ่งเงินซื้อ</title>
+  <meta name="description" content="จัดอันดับเลข 2 ตัวจากสถิติผลสลากกินแบ่งรัฐบาลย้อนหลัง พร้อมแบ่งงบซื้อและคัดลอกโพย">
+  <meta name="theme-color" content="#f5f6fa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#11141b" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f5bea'/%3E%3Ctext x='32' y='43' font-size='30' font-family='Arial' font-weight='700' fill='white' text-anchor='middle'%3E06%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <div class="app">
+    <div class="brand">
+      <span class="brand__logo" aria-hidden="true">06</span>
+      <span class="brand__name">LottoRank</span>
+      <span class="brand__tag">จัดอันดับเลข · แบ่งงบซื้อ</span>
+    </div>
+    <main id="app" aria-live="polite">
+      <p class="loading">กำลังโหลดข้อมูลผลหวย…</p>
+    </main>
+  </div>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
