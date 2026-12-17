@@ -29,9 +29,11 @@ export function parseGloResult(json) {
   const [last2] = values(data.last2);
   const last3f = values(data.last3f);
   const last3b = values(data.last3b);
-  const ok = /^\d{6}$/.test(first || '') && /^\d{2}$/.test(last2 || '')
-    && last3f.length === 2 && last3f.every((v) => /^\d{3}$/.test(v))
-    && last3b.length === 2 && last3b.every((v) => /^\d{3}$/.test(v));
+  // Two complete formats exist: since 2015-09-01 front 3-digit ×2 + back 3-digit ×2;
+  // before that no front 3-digit and back 3-digit ×4. Anything else is a partial (live) result.
+  const threeDigits = last3f.every((v) => /^\d{3}$/.test(v)) && last3b.every((v) => /^\d{3}$/.test(v));
+  const complete = (last3f.length === 2 && last3b.length === 2) || (last3f.length === 0 && last3b.length === 4);
+  const ok = /^\d{6}$/.test(first || '') && /^\d{2}$/.test(last2 || '') && threeDigits && complete;
   return ok ? { date, first, last2, last3f, last3b } : null;
 }
 
