@@ -48,6 +48,33 @@ test('bad budgets never produce NaN', () => {
   assert.ok(big.items.every((i) => Number.isFinite(i.perLine)));
 });
 
+const keys = (n) => ['01', '02', '03', '04', '05', '06', '07', '08', '09', '12', '13', '14', '15', '16', '17', '18', '19', '23', '24', '25'].slice(0, n);
+
+test('every requested pair gets at least one unit when the budget allows', () => {
+  const a = allocate({ budget: 60, count: 15, mode: 'both', ranked: R(...keys(15)), unit: 1 });
+  assert.equal(a.effectiveCount, 15);
+  assert.ok(a.items.every((i) => i.perLine === 1));
+  assert.equal(a.total, 60);
+});
+
+test('1-baht unit keeps the user example and spreads the rest by rank', () => {
+  const a = allocate({ budget: 60, count: 2, mode: 'both', ranked: R('06', '08'), unit: 1 });
+  assert.deepEqual(a.items.map((i) => i.perLine), [10, 5]);
+  assert.equal(a.total, 60);
+  const b = allocate({ budget: 100, count: 10, mode: 'top', ranked: R(...keys(10)), unit: 1 });
+  assert.equal(b.effectiveCount, 10);
+  assert.equal(b.total + b.leftover, 100);
+  assert.ok(b.items.at(-1).perLine >= 1);
+  assert.ok(b.items[0].perLine > b.items.at(-1).perLine);
+});
+
+test('count can go up to 55', () => {
+  const all = Array.from({ length: 55 }, (_, i) => ({ key: `k${i}`, numbers: ['x'], rank: i + 1 }));
+  const a = allocate({ budget: 1000, count: 55, mode: 'top', ranked: all, unit: 1 });
+  assert.equal(a.requestedCount, 55);
+  assert.equal(a.effectiveCount, 55);
+});
+
 test('per-line amounts never increase with rank', () => {
   const a = allocate({ budget: 500, count: 5, mode: 'both', ranked: R('77', '01', '02', '33', '04') });
   for (let i = 1; i < a.items.length; i++) assert.ok(a.items[i - 1].perLine >= a.items[i].perLine);

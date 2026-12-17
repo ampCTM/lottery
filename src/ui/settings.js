@@ -1,13 +1,14 @@
 // User settings kept in localStorage on this device only.
 
-/** @typedef {{budget:number, count:number, mode:'top'|'bottom'|'both', weights:{hot:number, gap:number, day:number}}} Settings */
+/** @typedef {{budget:number, count:number, mode:'top'|'bottom'|'both', unit:1|5|10, weights:{hot:number, gap:number, day:number}}} Settings */
 
 const KEY = 'lottorank.settings.v1';
 const MODES = ['top', 'bottom', 'both'];
+export const UNITS = [1, 5, 10];
 
 /** @type {Settings} */
 export const DEFAULT_SETTINGS = Object.freeze({
-  budget: 100, count: 5, mode: 'both', weights: Object.freeze({ hot: 1, gap: 1, day: 1 }),
+  budget: 100, count: 5, mode: 'both', unit: 1, weights: Object.freeze({ hot: 1, gap: 1, day: 1 }),
 });
 
 const int = (v, fallback) => {
@@ -21,8 +22,9 @@ export function clampSettings(s = {}) {
   const w = s.weights || {};
   return {
     budget: Math.max(0, int(s.budget ?? DEFAULT_SETTINGS.budget, 0)),
-    count: clamp(int(s.count ?? DEFAULT_SETTINGS.count, DEFAULT_SETTINGS.count), 1, 10),
+    count: clamp(int(s.count ?? DEFAULT_SETTINGS.count, DEFAULT_SETTINGS.count), 1, 55),
     mode: MODES.includes(s.mode) ? s.mode : 'both',
+    unit: UNITS.includes(int(s.unit, 0)) ? int(s.unit, 0) : DEFAULT_SETTINGS.unit,
     weights: {
       hot: clamp(int(w.hot ?? 1, 1), 0, 3),
       gap: clamp(int(w.gap ?? 1, 1), 0, 3),

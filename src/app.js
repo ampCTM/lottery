@@ -11,7 +11,7 @@ import { createDebouncer } from './ui/debounce.js';
 import { copyText } from './ui/copy.js';
 import {
   renderTabs, renderDrawHeader, renderControls, renderResult, renderRanking, renderStats, renderFooter, renderError,
-  renderChecker, renderCheckerResults,
+  renderChecker, renderCheckerResults, renderAllRanks,
 } from './ui/views.js';
 
 const LOAD_ERROR = 'โหลดข้อมูลผลหวยไม่สำเร็จ ลองรีเฟรชอีกครั้ง';
@@ -36,9 +36,9 @@ function activeTab() {
 
 function compute() {
   const tab = activeTab();
-  const { mode, weights, budget, count } = state.settings;
+  const { mode, weights, budget, count, unit } = state.settings;
   const ranked = rankPairs(state.draws, mode, tab.date, weights);
-  const allocation = allocate({ budget, count, mode, ranked });
+  const allocation = allocate({ budget, count, mode, ranked, unit });
   return { tab, ranked, allocation };
 }
 
@@ -46,6 +46,7 @@ function renderDynamic({ tab, ranked, allocation }) {
   const { mode } = state.settings;
   return renderResult(tab, ranked, mode)
     + renderRanking(allocation, ranked, tab)
+    + renderAllRanks(ranked, allocation, tab)
     + renderStats({
       history: sameSlotHistory(state.draws, tab.date, state.years),
       years: state.years,
@@ -152,9 +153,9 @@ function bindEvents() {
     }
   });
   root.addEventListener('change', (ev) => {
-    if (ev.target.id === 'count') {
+    if (ev.target.id === 'count' || ev.target.id === 'unit') {
       debouncer.flush();
-      updateSettings({ count: ev.target.value });
+      updateSettings({ [ev.target.id]: ev.target.value });
     } else {
       debouncer.flush();
     }

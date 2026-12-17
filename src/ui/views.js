@@ -53,8 +53,10 @@ export function renderControls(s) {
       <input type="range" id="w-${id}" min="0" max="3" step="1" value="${e(v)}" aria-label="น้ำหนัก ${label}">
       <span class="weight__value" data-weight-value="${id}">${e(v)}</span>
     </label>`;
-  const counts = Array.from({ length: 10 }, (_, i) => i + 1)
+  const counts = Array.from({ length: 55 }, (_, i) => i + 1)
     .map((n) => `<option value="${n}"${n === s.count ? ' selected' : ''}>${n}</option>`).join('');
+  const units = [1, 5, 10]
+    .map((u) => `<option value="${u}"${u === s.unit ? ' selected' : ''}>${u} บาท</option>`).join('');
   return `<section class="controls card">
     <div class="seg" role="group" aria-label="แทงแบบ">${modes}</div>
     <div class="controls__row">
@@ -65,6 +67,10 @@ export function renderControls(s) {
       <label class="field">
         <span class="field__label">จำนวนคู่</span>
         <select id="count">${counts}</select>
+      </label>
+      <label class="field">
+        <span class="field__label">ปัดทีละ</span>
+        <select id="unit">${units}</select>
       </label>
     </div>
     <details class="weights">
@@ -131,6 +137,41 @@ export function renderRanking(allocation, ranked, tab) {
     </div>
     <button class="btn btn--primary" data-action="copy">คัดลอกโพย</button>
     <p class="copy-status" role="status" aria-live="polite"></p>
+  </section>`;
+}
+
+/**
+ * Full ranking of all 55 pairs. Pairs in the buying list show their price; done tabs mark hits.
+ * Always shown, even without a budget.
+ * @param {RankedPair[]} ranked
+ * @param {Allocation} allocation
+ * @param {Tab} tab
+ */
+export function renderAllRanks(ranked, allocation, tab) {
+  const hits = hitsOf(tab);
+  const bought = new Map(allocation.items.map((it) => [it.key, it]));
+  const mode = allocation.mode;
+  const rows = ranked.map((p) => {
+    const it = bought.get(p.key);
+    const tags = [];
+    if (hits.top === p.key) tags.push('<span class="hit">ออกบน</span>');
+    if (hits.bottom === p.key) tags.push('<span class="hit">ออกล่าง</span>');
+    const gap = !p.everHit ? 'ไม่เคย' : p.gap === 0 ? 'ล่าสุด' : `${p.gap} งวด`;
+    const price = it ? (mode === 'both' ? `${it.perLine}×${it.perLine}` : `${it.perLine}`) : '';
+    return `<tr class="all-ranks__row${tags.length ? ' is-hit' : ''}${it ? ' is-bought' : ''}">
+      <td class="all-ranks__rank">${p.rank}</td>
+      <td class="all-ranks__nums">${e(pairLabel(p.numbers))} ${tags.join('')}</td>
+      <td>${p.hotHits}</td><td>${e(gap)}</td><td>${p.dayHits}/${p.dayDraws}</td>
+      <td class="all-ranks__price">${e(price)}</td>
+    </tr>`;
+  }).join('');
+  return `<section class="card all-ranks">
+    <h2 class="card__title">อันดับทั้งหมด ${ranked.length} คู่</h2>
+    <p class="muted all-ranks__hint">ออก = จำนวนครั้งใน ${ranked[0] ? ranked[0].hotDraws : 0} งวดล่าสุด · หายไป = งวดตั้งแต่ออกครั้งล่าสุด · ตามวัน = ออก/จำนวนงวดวันเดียวกัน · ซื้อ = ราคาต่อตัว${mode === 'both' ? ' (บน×ล่าง)' : ''}</p>
+    <div class="table-wrap"><table class="table all-ranks__table">
+      <thead><tr><th>#</th><th>คู่เลข</th><th>ออก</th><th>หายไป</th><th>ตามวัน</th><th>ซื้อ</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
   </section>`;
 }
 

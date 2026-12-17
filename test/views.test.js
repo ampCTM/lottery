@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   escapeHtml, renderTabs, renderDrawHeader, renderControls, renderRanking, renderResult,
-  renderStats, renderFooter, renderError, renderChecker, renderCheckerResults,
+  renderStats, renderFooter, renderError, renderChecker, renderCheckerResults, renderAllRanks,
 } from '../src/ui/views.js';
 import { allocate } from '../src/lib/allocate.js';
 import { DEFAULT_SETTINGS } from '../src/ui/settings.js';
@@ -35,7 +35,25 @@ test('renderControls reflects settings', () => {
   const html = renderControls({ ...DEFAULT_SETTINGS, budget: 60, mode: 'top' });
   assert.match(html, /id="budget"[^>]*value="60"|value="60"[^>]*id="budget"/);
   assert.match(html, /data-mode="top"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-mode="top"/);
-  for (const id of ['count', 'w-hot', 'w-gap', 'w-day']) assert.match(html, new RegExp(`id="${id}"`));
+  for (const id of ['count', 'unit', 'w-hot', 'w-gap', 'w-day']) assert.match(html, new RegExp(`id="${id}"`));
+  assert.equal((html.match(/<option value="\d+"[^>]*>\d+<\/option>/g) || []).length, 55, 'count 1–55');
+  assert.equal((html.match(/<option value="\d+"[^>]*>\d+ บาท<\/option>/g) || []).length, 3, 'unit 1/5/10');
+  assert.match(html, /<option value="1" selected>1 บาท<\/option>|value="1"[^>]*selected[^>]*>1 บาท/);
+});
+
+test('renderAllRanks lists all pairs with buy price, and marks hits on done tabs', () => {
+  const all = Array.from({ length: 55 }, (_, i) => pair(['06', '08'][i] || `${String(10 + i).padStart(2, '0')}`, i + 1));
+  const allocation = allocate({ budget: 60, count: 2, mode: 'both', ranked: all, unit: 5 });
+  const html = renderAllRanks(all, allocation, upcoming);
+  assert.equal((html.match(/<tr class="all-ranks__row/g) || []).length, 55);
+  assert.match(html, /อันดับทั้งหมด 55 คู่/);
+  assert.match(html, /06 · 60/);
+  assert.match(html, /10×10/);
+  const done = { date: '2026-12-01', status: 'done', overdueDays: 0,
+    draw: { date: '2026-12-01', first: '272308', last2: '11', last3f: ['276', '866'], last3b: ['417', '792'] } };
+  assert.match(renderAllRanks(all, allocation, done), /is-hit/);
+  const noBudget = allocate({ budget: 0, count: 2, mode: 'both', ranked: all });
+  assert.equal((renderAllRanks(all, noBudget, upcoming).match(/<tr class="all-ranks__row/g) || []).length, 55);
 });
 
 test('renderRanking shows pairs, prices and total', () => {
