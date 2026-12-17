@@ -2,8 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   todayBangkok, formatThaiDate, slotOf, slotKey,
-  fallbackDatesAfter, upcomingDraws, buildTabs, weekdayOf, addDays, daysBetween,
+  fallbackDatesAfter, upcomingDraws, buildTabs, weekdayOf, addDays, daysBetween, sanitizeSchedule,
 } from '../src/lib/dates.js';
+
+test('sanitizeSchedule keeps only real YYYY-MM-DD dates, sorted and unique', () => {
+  assert.deepEqual(sanitizeSchedule(['2027-01-02', '2026-12-17', '2027-01-02']), ['2026-12-17', '2027-01-02']);
+  assert.deepEqual(sanitizeSchedule(['2027-1-2', '17/12/2026', '2027-02-30', 42, null, '2027-01-02']), ['2027-01-02']);
+  assert.deepEqual(sanitizeSchedule('2027-01-02'), []);
+  assert.deepEqual(sanitizeSchedule(undefined), []);
+});
 
 test('todayBangkok uses UTC+7', () => {
   assert.equal(todayBangkok(new Date('2026-12-16T18:30:00Z')), '2026-12-17');

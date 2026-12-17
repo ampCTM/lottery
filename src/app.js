@@ -1,5 +1,5 @@
 // Browser entry: load data, keep state, wire events, render.
-import { buildTabs, todayBangkok } from './lib/dates.js';
+import { buildTabs, todayBangkok, sanitizeSchedule } from './lib/dates.js';
 import { rankPairs } from './lib/stats.js';
 import { allocate } from './lib/allocate.js';
 import { formatSlip } from './lib/slip.js';
@@ -7,12 +7,17 @@ import {
   sameSlotHistory, frequency, digitDistribution, recentResults, parseCheckerInput, checkNumbers,
 } from './lib/panels.js';
 import { loadSettings, saveSettings, clampSettings } from './ui/settings.js';
+import { createDebouncer } from './ui/debounce.js';
+import { copyText } from './ui/copy.js';
 import {
   renderTabs, renderDrawHeader, renderControls, renderResult, renderRanking, renderStats, renderFooter, renderError,
+  renderChecker, renderCheckerResults,
 } from './ui/views.js';
 
+const LOAD_ERROR = 'โหลดข้อมูลผลหวยไม่สำเร็จ ลองรีเฟรชอีกครั้ง';
 const root = document.getElementById('app');
 const storage = (() => { try { return window.localStorage; } catch { return { getItem: () => null, setItem() {} }; } })();
+const debouncer = createDebouncer(250);
 
 const state = {
   draws: [], updatedAt: '', schedule: [], tabs: [], active: 0,
@@ -37,54 +42,45 @@ function compute() {
   return { tab, ranked, allocation };
 }
 
-function renderDynamic() {
-  const { tab, ranked, allocation } = compute();
+function renderDynamic({ tab, ranked, allocation }) {
   const { mode } = state.settings;
-  const panels = {
-    history: sameSlotHistory(state.draws, tab.date, state.years),
-    years: state.years,
-    freq: frequency(state.draws, mode, tab.date, state.freqWindow),
-    freqWindow: state.freqWindow,
-    digits: digitDistribution(state.draws, mode, tab.date, state.freqWindow),
-    recent: recentResults(state.draws, tab.date, 20),
-    checker: checkNumbers(parseCheckerInput(state.checkerText), ranked),
-    checkerText: state.checkerText,
-  };
-  const last = state.draws[state.draws.length - 1];
   return renderResult(tab, ranked, mode)
     + renderRanking(allocation, ranked, tab)
-    + renderStats(panels)
-    + renderFooter({ lastDrawDate: last ? last.date : '', updatedAt: state.updatedAt });
+    + renderStats({
+      history: sameSlotHistory(state.draws, tab.date, state.years),
+      years: state.years,
+      freq: frequency(state.draws, mode, tab.date, state.freqWindow),
+      freqWindow: state.freqWindow,
+      digits: digitDistribution(state.draws, mode, tab.date, state.freqWindow),
+      recent: recentResults(state.draws, tab.date, 20),
+    });
 }
 
-/** Re-render while keeping focus and caret in whichever input the user is typing in. */
-function keepFocus(fn) {
-  const el = document.activeElement;
-  const id = el && el.id;
-  const caret = el && typeof el.selectionStart === 'number' ? [el.selectionStart, el.selectionEnd] : null;
-  fn();
-  if (!id) return;
-  const again = document.getElementById(id);
-  if (!again) return;
-  again.focus({ preventScroll: true });
-  if (caret && typeof again.setSelectionRange === 'function') {
-    try { again.setSelectionRange(caret[0], caret[1]); } catch { /* number inputs don't support selection */ }
-  }
+function updateCheckerResults(ranked) {
+  const list = document.getElementById('checker-results');
+  if (list) list.innerHTML = renderCheckerResults(checkNumbers(parseCheckerInput(state.checkerText), ranked));
 }
 
 function render() {
-  const tab = activeTab();
+  const computed = compute();
+  const last = state.draws[state.draws.length - 1];
   root.innerHTML = `
     ${renderTabs(state.tabs, state.active)}
-    ${renderDrawHeader(tab)}
+    ${renderDrawHeader(computed.tab)}
     <div id="controls">${renderControls(state.settings)}</div>
-    <div id="dynamic">${renderDynamic()}</div>`;
+    <div id="dynamic">${renderDynamic(computed)}</div>
+    ${renderChecker(state.checkerText)}
+    ${renderFooter({ lastDrawDate: last ? last.date : '', updatedAt: state.updatedAt })}`;
+  updateCheckerResults(computed.ranked);
   const activeBtn = root.querySelector('.tab.is-active');
   if (activeBtn) activeBtn.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
+/** Re-render the parts that depend on settings. Controls and the checker input are left alone. */
 function refreshDynamic() {
-  keepFocus(() => { document.getElementById('dynamic').innerHTML = renderDynamic(); });
+  const computed = compute();
+  document.getElementById('dynamic').innerHTML = renderDynamic(computed);
+  updateCheckerResults(computed.ranked);
 }
 
 function updateSettings(patch, { full = false } = {}) {
@@ -99,58 +95,42 @@ function setActive(index, { pushHash = true } = {}) {
   render();
 }
 
+let statusTimer;
 function showCopyStatus(text) {
   const el = root.querySelector('.copy-status');
   if (!el) return;
+  clearTimeout(statusTimer);
   el.textContent = text;
-  clearTimeout(showCopyStatus.t);
-  showCopyStatus.t = setTimeout(() => { el.textContent = ''; }, 2000);
+  statusTimer = setTimeout(() => { el.textContent = ''; }, 2000);
+}
+
+function showManualCopy(text) {
+  const el = root.querySelector('.copy-status');
+  if (!el) return;
+  clearTimeout(statusTimer);
+  el.innerHTML = '';
+  const hint = document.createElement('span');
+  hint.textContent = 'กดค้างเพื่อคัดลอก';
+  const pre = document.createElement('pre');
+  pre.className = 'slip-fallback';
+  pre.textContent = text;
+  el.append(hint, pre);
 }
 
 async function copySlip() {
   const { tab, allocation } = compute();
   if (!allocation.items.length) return;
   const text = formatSlip({ drawDate: tab.date, mode: state.settings.mode, allocation });
-  try {
-    await navigator.clipboard.writeText(text);
-    showCopyStatus('คัดลอกแล้ว');
-    return;
-  } catch { /* fall through */ }
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.setAttribute('readonly', '');
-  ta.style.cssText = 'position:fixed;top:-1000px;opacity:0';
-  document.body.appendChild(ta);
-  ta.select();
-  let ok = false;
-  try { ok = document.execCommand('copy'); } catch { ok = false; }
-  ta.remove();
-  if (ok) {
-    showCopyStatus('คัดลอกแล้ว');
-    return;
-  }
-  const status = root.querySelector('.copy-status');
-  if (status) {
-    status.innerHTML = '';
-    const hint = document.createElement('span');
-    hint.textContent = 'กดค้างเพื่อคัดลอก';
-    const pre = document.createElement('pre');
-    pre.className = 'slip-fallback';
-    pre.textContent = text;
-    status.append(hint, pre);
-  }
-}
-
-let inputTimer;
-function debounced(fn) {
-  clearTimeout(inputTimer);
-  inputTimer = setTimeout(fn, 250);
+  const ok = await copyText(text, { clipboard: navigator.clipboard, doc: document });
+  if (ok) showCopyStatus('คัดลอกแล้ว');
+  else showManualCopy(text);
 }
 
 function bindEvents() {
   root.addEventListener('click', (ev) => {
     const btn = ev.target.closest('[data-action]');
     if (!btn) return;
+    debouncer.flush(); // apply anything typed in the last 250 ms before acting on it
     const { action } = btn.dataset;
     if (action === 'tab') setActive(Number(btn.dataset.index));
     else if (action === 'mode') updateSettings({ mode: btn.dataset.mode }, { full: true });
@@ -160,42 +140,63 @@ function bindEvents() {
   });
   root.addEventListener('input', (ev) => {
     const t = ev.target;
-    if (t.id === 'budget') debounced(() => updateSettings({ budget: t.value }));
-    else if (t.id === 'checker') { state.checkerText = t.value; debounced(refreshDynamic); }
-    else if (t.id && t.id.startsWith('w-')) {
+    if (t.id === 'budget') debouncer.schedule('budget', () => updateSettings({ budget: t.value }));
+    else if (t.id === 'checker') {
+      state.checkerText = t.value;
+      debouncer.schedule('checker', () => updateCheckerResults(compute().ranked));
+    } else if (t.id && t.id.startsWith('w-')) {
       const key = t.id.slice(2);
       const label = root.querySelector(`[data-weight-value="${key}"]`);
       if (label) label.textContent = t.value;
-      debounced(() => updateSettings({ weights: { [key]: t.value } }));
+      debouncer.schedule(t.id, () => updateSettings({ weights: { [key]: t.value } }));
     }
   });
   root.addEventListener('change', (ev) => {
-    if (ev.target.id === 'count') updateSettings({ count: ev.target.value });
+    if (ev.target.id === 'count') {
+      debouncer.flush();
+      updateSettings({ count: ev.target.value });
+    } else {
+      debouncer.flush();
+    }
   });
   window.addEventListener('hashchange', () => {
     const i = state.tabs.findIndex((t) => `#${t.date}` === location.hash);
-    if (i >= 0 && i !== state.active) setActive(i, { pushHash: false });
+    if (i >= 0 && i !== state.active) {
+      debouncer.flush();
+      setActive(i, { pushHash: false });
+    }
   });
 }
 
 async function start() {
   try {
-    const [drawsFile, scheduleFile] = await Promise.all([loadJson('data/draws.json'), loadJson('data/schedule.json')]);
+    const drawsFile = await loadJson('data/draws.json');
     state.draws = (drawsFile.draws || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
     state.updatedAt = drawsFile.updatedAt || '';
-    state.schedule = scheduleFile.draws || [];
     if (!state.draws.length) throw new Error('no draws');
   } catch (err) {
     console.error(err);
-    root.innerHTML = renderError('โหลดข้อมูลผลหวยไม่สำเร็จ ลองรีเฟรชอีกครั้ง');
+    root.innerHTML = renderError(LOAD_ERROR);
     return;
   }
-  const { tabs, defaultIndex } = buildTabs(state.draws, state.schedule, todayBangkok());
-  state.tabs = tabs;
-  const fromHash = tabs.findIndex((t) => `#${t.date}` === location.hash);
-  state.active = fromHash >= 0 ? fromHash : defaultIndex;
-  bindEvents();
-  render();
+  try {
+    // A typo in the hand-edited schedule must never take the site down: fall back to the date rules.
+    state.schedule = sanitizeSchedule((await loadJson('data/schedule.json')).draws);
+  } catch (err) {
+    console.warn('schedule.json ignored:', err);
+    state.schedule = [];
+  }
+  try {
+    const { tabs, defaultIndex } = buildTabs(state.draws, state.schedule, todayBangkok());
+    state.tabs = tabs;
+    const fromHash = tabs.findIndex((t) => `#${t.date}` === location.hash);
+    state.active = fromHash >= 0 ? fromHash : defaultIndex;
+    bindEvents();
+    render();
+  } catch (err) {
+    console.error(err);
+    root.innerHTML = renderError(LOAD_ERROR);
+  }
 }
 
 start();

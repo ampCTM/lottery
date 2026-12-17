@@ -85,6 +85,17 @@ function applyRules(y, m, d) {
   return ymd(y, m, d);
 }
 
+/**
+ * Clean a hand-edited schedule: keep only real dates written as YYYY-MM-DD, sorted and unique.
+ * Anything else (not a list, "2027-1-2", "17/12/2026", "2027-02-30") is dropped.
+ * @returns {string[]}
+ */
+export function sanitizeSchedule(value) {
+  if (!Array.isArray(value)) return [];
+  const ok = value.filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && fromMs(toMs(d)) === d);
+  return [...new Set(ok)].sort();
+}
+
 /** The next `count` rule-based draw dates strictly after `date`. */
 export function fallbackDatesAfter(date, count) {
   const out = [];

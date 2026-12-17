@@ -179,7 +179,27 @@ function bars(title, values, expected) {
   </div>`;
 }
 
-/** @param {{history:any[], years:number, freq:any, freqWindow:number, digits:any, recent:any[], checker:any[], checkerText:string}} p */
+/** Number checker card. Rendered once per full render so typing never rebuilds the input. */
+export function renderChecker(checkerText) {
+  return `<article class="card">
+      <h3 class="card__title">ตรวจคะแนนเลข</h3>
+      <label class="field">
+        <span class="field__label">ใส่ได้สูงสุด 5 เลข คั่นด้วยจุดหรือเว้นวรรค เช่น 06.45.89</span>
+        <input id="checker" type="text" inputmode="decimal" autocomplete="off" value="${e(checkerText)}">
+      </label>
+      <ul class="checker" id="checker-results"></ul>
+    </article>`;
+}
+
+/** @param {{number:string, key:string, rank:number, pair?:RankedPair}[]} checker */
+export function renderCheckerResults(checker) {
+  return checker.map((c) => `<li>
+      <b>${e(c.number)}</b> → คู่ ${e(c.pair ? pairLabel(c.pair.numbers) : c.key)} อันดับ ${c.rank} จาก 55
+      ${c.pair ? `<div class="muted">${e(reasonText(c.pair))}</div>` : ''}
+    </li>`).join('');
+}
+
+/** @param {{history:any[], years:number, freq:any, freqWindow:number, digits:any, recent:any[]}} p */
 export function renderStats(p) {
   const historyRows = p.history.length
     ? p.history.map((d) => `<tr>
@@ -191,10 +211,6 @@ export function renderStats(p) {
   const cells = p.freq.counts.map((c, i) => `<div class="heat__cell" style="--a:${(c / maxCount).toFixed(2)}" title="${String(i).padStart(2, '0')}: ${c} ครั้ง"><span>${String(i).padStart(2, '0')}</span><small>${c}</small></div>`).join('');
   const list = (arr) => (arr.length ? arr.map(e).join(' · ') : '–');
   const recent = p.recent.map((r) => `<li><span class="muted">${e(formatThaiDate(r.date, 'short'))}</span><b>${e(r.top)}</b><b>${e(r.bottom)}</b></li>`).join('');
-  const checker = p.checker.map((c) => `<li>
-      <b>${e(c.number)}</b> → คู่ ${e(c.pair ? pairLabel(c.pair.numbers) : c.key)} อันดับ ${c.rank} จาก 55
-      ${c.pair ? `<div class="muted">${e(reasonText(c.pair))}</div>` : ''}
-    </li>`).join('');
   return `<section class="stats">
     <h2 class="section-title">สถิติงวดนี้</h2>
 
@@ -227,15 +243,6 @@ export function renderStats(p) {
     <article class="card">
       <h3 class="card__title">ผล 20 งวดล่าสุด <span class="muted">(บน · ล่าง)</span></h3>
       <ol class="recent">${recent || '<li class="muted">–</li>'}</ol>
-    </article>
-
-    <article class="card">
-      <h3 class="card__title">ตรวจคะแนนเลข</h3>
-      <label class="field">
-        <span class="field__label">ใส่ได้สูงสุด 5 เลข เช่น 06 45 89</span>
-        <input id="checker" type="text" inputmode="numeric" autocomplete="off" value="${e(p.checkerText)}">
-      </label>
-      <ul class="checker">${checker}</ul>
     </article>
   </section>`;
 }

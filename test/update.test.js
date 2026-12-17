@@ -66,6 +66,13 @@ test('fills a missed draw between last and latest via by-date', async () => {
   assert.deepEqual(data.draws.map((d) => d.date), ['2026-11-01', '2026-11-16', '2026-12-01']);
 });
 
+test('a broken schedule.json does not stop the update', async () => {
+  const h = harness([mk('2026-11-16')]);
+  h.files['data/schedule.json'] = '{"draws":["2026-12-17",]}';
+  const r = await runUpdate(h.deps);
+  assert.deepEqual(r.added, ['2026-12-01']);
+});
+
 test('HTTP error rejects', async () => {
   const h = harness([mk('2026-11-16')]);
   h.deps.fetchImpl = async () => ({ ok: false, status: 503, json: async () => ({}) });

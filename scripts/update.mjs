@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { GLO_LATEST_URL, GLO_BY_DATE_URL, byDateBody, parseGloResult, mergeDraws } from '../src/lib/glo.js';
-import { fallbackDatesAfter } from '../src/lib/dates.js';
+import { fallbackDatesAfter, sanitizeSchedule } from '../src/lib/dates.js';
 
 const DRAWS = 'data/draws.json';
 const SCHEDULE = 'data/schedule.json';
@@ -30,7 +30,12 @@ export async function postJson(fetchImpl, url, body) {
  */
 export async function runUpdate({ fetchImpl, readText, writeText, now }) {
   const file = JSON.parse(await readText(DRAWS));
-  const schedule = JSON.parse(await readText(SCHEDULE)).draws || [];
+  let schedule = [];
+  try {
+    schedule = sanitizeSchedule(JSON.parse(await readText(SCHEDULE)).draws);
+  } catch (err) {
+    console.warn(`warning: ${SCHEDULE} is not valid JSON, ignoring it (${err.message})`);
+  }
   const existing = file.draws || [];
   const lastDate = existing.length ? existing[existing.length - 1].date : '2010-02-28';
 

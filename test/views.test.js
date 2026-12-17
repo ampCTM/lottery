@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   escapeHtml, renderTabs, renderDrawHeader, renderControls, renderRanking, renderResult,
-  renderStats, renderFooter, renderError,
+  renderStats, renderFooter, renderError, renderChecker, renderCheckerResults,
 } from '../src/ui/views.js';
 import { allocate } from '../src/lib/allocate.js';
 import { DEFAULT_SETTINGS } from '../src/ui/settings.js';
@@ -90,18 +90,32 @@ test('renderStats renders all sections', () => {
     freqWindow: 50,
     digits: { tens: new Array(10).fill(1), units: new Array(10).fill(1), expected: 1 },
     recent: [{ date: '2026-12-01', top: '75', bottom: '83' }],
-    checker: [{ number: '60', key: '06', rank: 1, pair: ranked[0] }],
-    checkerText: '60<script>',
   });
   assert.match(html, /837706/);
   assert.match(html, /ออกบ่อยสุด/);
   assert.match(html, /หลักสิบ/);
   assert.match(html, /75/);
-  assert.match(html, /อันดับ 1 จาก 55/);
-  assert.match(html, /id="checker"/);
-  assert.doesNotMatch(html, /<script>/);
+  // the checker lives outside the re-rendered stats so typing never loses the input
+  assert.doesNotMatch(html, /id="checker"/);
   // expected-line position is a unitless fraction so CSS calc() can scale it
   assert.match(html, /--expected:1\.000/);
+});
+
+test('renderChecker: phone keypad with separators, escaped value, results slot', () => {
+  const html = renderChecker('60<script>');
+  assert.match(html, /id="checker"/);
+  assert.match(html, /inputmode="decimal"/);
+  assert.match(html, /id="checker-results"/);
+  assert.doesNotMatch(html, /<script>/);
+  assert.match(html, /60&lt;script&gt;/);
+});
+
+test('renderCheckerResults lists rank and reason', () => {
+  const html = renderCheckerResults([{ number: '60', key: '06', rank: 1, pair: ranked[0] }]);
+  assert.match(html, /<li>/);
+  assert.match(html, /อันดับ 1 จาก 55/);
+  assert.match(html, /06 · 60/);
+  assert.equal(renderCheckerResults([]), '');
 });
 
 test('renderError', () => assert.match(renderError('โหลดข้อมูลผลหวยไม่สำเร็จ ลองรีเฟรชอีกครั้ง'), /โหลดข้อมูลผลหวยไม่สำเร็จ/));
