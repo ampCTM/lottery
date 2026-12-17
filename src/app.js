@@ -142,6 +142,7 @@ function bindEvents() {
   root.addEventListener('input', (ev) => {
     const t = ev.target;
     if (t.id === 'budget') debouncer.schedule('budget', () => updateSettings({ budget: t.value }));
+    else if (t.id === 'unit') debouncer.schedule('unit', () => updateSettings({ unit: t.value }));
     else if (t.id === 'checker') {
       state.checkerText = t.value;
       debouncer.schedule('checker', () => updateCheckerResults(compute().ranked));

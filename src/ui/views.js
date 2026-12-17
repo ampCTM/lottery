@@ -55,8 +55,6 @@ export function renderControls(s) {
     </label>`;
   const counts = Array.from({ length: 55 }, (_, i) => i + 1)
     .map((n) => `<option value="${n}"${n === s.count ? ' selected' : ''}>${n}</option>`).join('');
-  const units = [1, 5, 10]
-    .map((u) => `<option value="${u}"${u === s.unit ? ' selected' : ''}>${u} บาท</option>`).join('');
   return `<section class="controls card">
     <div class="seg" role="group" aria-label="แทงแบบ">${modes}</div>
     <div class="controls__row">
@@ -69,8 +67,8 @@ export function renderControls(s) {
         <select id="count">${counts}</select>
       </label>
       <label class="field">
-        <span class="field__label">ปัดทีละ</span>
-        <select id="unit">${units}</select>
+        <span class="field__label">ปัดทีละ (บาท)</span>
+        <input id="unit" type="number" inputmode="numeric" min="1" max="1000" step="1" value="${e(s.unit)}" aria-label="ปัดเงินต่อบรรทัดทีละกี่บาท">
       </label>
     </div>
     <details class="weights">

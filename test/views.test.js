@@ -37,8 +37,14 @@ test('renderControls reflects settings', () => {
   assert.match(html, /data-mode="top"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-mode="top"/);
   for (const id of ['count', 'unit', 'w-hot', 'w-gap', 'w-day']) assert.match(html, new RegExp(`id="${id}"`));
   assert.equal((html.match(/<option value="\d+"[^>]*>\d+<\/option>/g) || []).length, 55, 'count 1–55');
-  assert.equal((html.match(/<option value="\d+"[^>]*>\d+ บาท<\/option>/g) || []).length, 3, 'unit 1/5/10');
-  assert.match(html, /<option value="1" selected>1 บาท<\/option>|value="1"[^>]*selected[^>]*>1 บาท/);
+  assert.match(html, /<input id="unit" type="number"[^>]*value="1"/, 'unit is a typed number, not a dropdown');
+  assert.doesNotMatch(html, /<select id="unit"/);
+});
+
+test('allocation works with any typed unit', () => {
+  const a = allocate({ budget: 100, count: 3, mode: 'top', ranked, unit: 3 });
+  assert.ok(a.items.every((i) => i.perLine % 3 === 0 && i.perLine >= 3));
+  assert.equal(a.total + a.leftover, 100);
 });
 
 test('renderAllRanks lists all pairs with buy price, and marks hits on done tabs', () => {
