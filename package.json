@@ -1,0 +1,11 @@
+{
+  "name": "lottorank",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "update": "node scripts/update.mjs",
+    "backfill": "node scripts/backfill.mjs",
+    "serve": "node scripts/serve.mjs"
+  }
+}
